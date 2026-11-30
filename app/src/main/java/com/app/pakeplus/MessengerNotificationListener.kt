@@ -65,7 +65,7 @@ class MessengerNotificationListener : NotificationListenerService() {
             notificationId,
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
         )
 
         val mirroredNotification = NotificationCompat.Builder(this, CHANNEL_ID)
