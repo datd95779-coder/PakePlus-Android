@@ -28,8 +28,8 @@ class MainActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(12, 4, 12, 4); setBackgroundColor(0xFF172B4D.toInt()) }
         val title = TextView(this).apply { text = "Messenger Desktop"; textSize = 18f; setTextColor(-1); setPadding(8, 12, 8, 12) }
-        val settings = Button(this).apply { text = "Thông báo"; setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }
-        bar.addView(title, LinearLayout.LayoutParams(0, -2, 1f)); bar.addView(settings)
+        val notificationButton = Button(this).apply { text = "Thông báo"; setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }
+        bar.addView(title, LinearLayout.LayoutParams(0, -2, 1f)); bar.addView(notificationButton)
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
