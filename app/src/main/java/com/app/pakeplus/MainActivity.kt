@@ -2,8 +2,10 @@ package com.app.pakeplus
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.Settings
 import android.util.Log
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -73,6 +76,7 @@ class MainActivity : AppCompatActivity() {
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var fileChooserLauncher: ActivityResultLauncher<Intent>
     private lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
     private var pendingPermissionRequest: PermissionRequest? = null
 
     private lateinit var locationPermissionLauncher: ActivityResultLauncher<Array<String>>
@@ -131,6 +135,17 @@ class MainActivity : AppCompatActivity() {
 
             fileUploadCallback?.onReceiveValue(results)
             fileUploadCallback = null
+        }
+
+        // Android 13+ 通知运行时权限
+        notificationPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                promptForMessengerNotificationAccess()
+            } else {
+                Toast.makeText(this, "未授予通知权限，Messenger Desktop 将无法显示转发通知", Toast.LENGTH_LONG).show()
+            }
         }
 
         // 初始化运行时权限请求（摄像头 / 麦克风）
@@ -327,6 +342,7 @@ class MainActivity : AppCompatActivity() {
 
         // load webUrl or file:///android_asset/index.html
         webView.loadUrl(webUrl)
+        ensureMessengerNotificationSetup()
 
 //        binding = ActivityMainBinding.inflate(layoutInflater)
 //        setContentView(R.layout.single_main)
@@ -354,6 +370,49 @@ class MainActivity : AppCompatActivity() {
 //        navView.setupWithNavController(navController)
     }
 
+
+    private fun ensureMessengerNotificationSetup() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        promptForMessengerNotificationAccess()
+    }
+
+    private fun hasMessengerNotificationAccess(): Boolean {
+        val component = ComponentName(this, MessengerNotificationListener::class.java)
+        val enabledListeners = Settings.Secure.getString(
+            contentResolver,
+            "enabled_notification_listeners"
+        ).orEmpty()
+        return enabledListeners.split(':').any {
+            ComponentName.unflattenFromString(it) == component
+        }
+    }
+
+    private fun promptForMessengerNotificationAccess() {
+        if (hasMessengerNotificationAccess() || isFinishing) return
+
+        AlertDialog.Builder(this)
+            .setTitle("Bật thông báo Messenger")
+            .setMessage(
+                "Để nhận thông báo khi Messenger Desktop không mở, hãy cài và đăng nhập ứng dụng Messenger chính thức, bật thông báo cho ứng dụng đó, rồi cấp quyền Truy cập thông báo cho Messenger Desktop. Ứng dụng này chỉ chuyển tiếp thông báo từ Messenger (com.facebook.orca); nội dung không được gửi lên máy chủ riêng."
+            )
+            .setPositiveButton("Mở cài đặt") { _, _ ->
+                try {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Không mở được cài đặt quyền thông báo", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Để sau", null)
+            .show()
+    }
 
     override fun onPause() {
         super.onPause()
